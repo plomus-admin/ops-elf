@@ -1,0 +1,6 @@
+state/
+_tmp/
+tests/
+preview_*.png
+*.log
+.git/

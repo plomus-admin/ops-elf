@@ -1,0 +1,44 @@
+# ===========================================================================
+# Ugly Sweater Ops Elf — daily 07:00 KST schedule
+# ===========================================================================
+#
+# RECOMMENDED: a Sprites 2 automation (wakes the Sprite for the run and can put
+# it back to sleep afterwards — nothing has to stay on between mornings).
+# Docs: https://docs.fly.io/sprites/sprites-2/automations
+#
+#   fly sprites automations create -o <your-org> ops-elf morning-elf \
+#     --cron '0 7 * * *' --timezone Asia/Seoul \
+#     --exec --after sleep_if_woken --timeout 5m \
+#     -- /home/sprite/ops-elf/run_ops_elf.sh
+#
+# Run it once right now (don't wait for tomorrow):
+#
+#   fly sprites automations run -o <your-org> ops-elf morning-elf
+#   fly sprites automations get -o <your-org> ops-elf morning-elf
+#   #   -> last_exit_code should be 0
+#
+# Same thing over the HTTP API:
+#
+#   curl -sS -X PUT "https://api.sprites.dev/v1/sprites/ops-elf/automations/morning-elf" \
+#     -H "Authorization: Bearer $SPRITES_TOKEN" \
+#     -H "Sprites-Api-Version: 2026-12-01" \
+#     -H "Content-Type: application/json" \
+#     -d '{
+#           "when":   {"type": "cron", "expression": "0 7 * * *", "timezone": "Asia/Seoul"},
+#           "action": {"type": "exec", "argv": ["/home/sprite/ops-elf/run_ops_elf.sh"],
+#                      "after": "sleep_if_woken", "timeout": 300}
+#         }'
+#
+# ---------------------------------------------------------------------------
+# ALTERNATIVE: a classic crontab inside the Sprite (if you prefer cron).
+# Inside the Sprite:  crontab -e   and add:
+#
+#   CRON_TZ=Asia/Seoul
+#   0 7 * * * /home/sprite/ops-elf/run_ops_elf.sh >> /home/sprite/ops-elf/state/cron.log 2>&1
+#
+# (The Sprites 2 automation is preferred: it wakes a sleeping Sprite for the run.)
+# ---------------------------------------------------------------------------
+# Cron expression: minute hour day-of-month month day-of-week
+#   '0 7 * * *'  =  every day at 07:00 in the timezone field below
+#   timezone     =  Asia/Seoul  (IANA name; reported times in responses are UTC)
+# ---------------------------------------------------------------------------

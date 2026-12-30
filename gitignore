@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+state/
+_tmp/
+*.log
+.DS_Store
+.env
+.env.*
+venv/
+.venv/
+*.pem
