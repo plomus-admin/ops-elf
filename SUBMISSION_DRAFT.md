@@ -51,7 +51,7 @@
 ### 3-1. X (메인 게시물 — `@flydotio` 태그 포함, 277 가중치/280)
 
 ```
-🎄 Hack-mas Day 2: Ugly Sweater Ops Elf — a personal agent on a @flydotio Sprite.
+🎄 Hack-mas Day 6: Ugly Sweater Ops Elf — a personal agent on a @flydotio Sprite.
 
 Reads failed CI + open issues via Sprites connectors (github + openrouter), knits a 3-line summary onto an ugly sweater dashboard. CI red = red sweater · green = green
 
@@ -69,7 +69,7 @@ Code: https://github.com/plomus-admin/ops-elf
 ### 3-3. Bluesky (297자/300 — 링크 1개 포함)
 
 ```
-🎄 Hack-mas Day 2: Ugly Sweater Ops Elf — a personal agent on a @flydotio Sprite. Reads failed CI + open issues via Sprites connectors (github + openrouter) and knits a 3-line summary onto an ugly sweater dashboard: CI red = red sweater, green = green sweater.
+🎄 Hack-mas Day 6: Ugly Sweater Ops Elf — a personal agent on a @flydotio Sprite. Reads failed CI + open issues via Sprites connectors (github + openrouter) and knits a 3-line summary onto an ugly sweater dashboard: CI red = red sweater, green = green sweater.
 https://ops-elf-cauoe.sprites.app
 ```
 
@@ -82,11 +82,13 @@ https://ops-elf-cauoe.sprites.app
 
 ### 3-5. 앱의 "📋 COPY X POST" 버튼이 만드는 문구 (실시간용)
 
-`GET /api/share` (= 화면의 COPY X POST 버튼)가 현재 스냅샷으로 X 가중치 280 이내(해시태그 보존, 엘프 한마디부터 줄임) 게시문을 자동 생성한다. 예 (demo red, 가중치 278):
+`GET /api/share` (= 화면의 COPY X POST 버튼)가 현재 스냅샷으로 X 가중치 280 이내(해시태그 보존, 엘프 한마디부터 줄임) 게시문을 자동 생성한다. 라이브 스냅샷(red, 2026-12-31 09:50 KST) 기준 예:
 
 ```
-🧶🔴 Day 2 of Hack-mas: my Ugly Sweater Ops Elf woke on a @flydotio Sprite and read 3 GitHub repos via Sprites connectors — 3 failed CI runs across 2 of 3 repos. Elf wisdom: “Santa checks his CI twice — your pipeline only gets one deploy. Fix the red one, then hang…” #Hackmas
+🧶🔴 Day 6 of Hack-mas: my Ugly Sweater Ops Elf woke on a @flydotio Sprite and read 3 GitHub repos via Sprites connectors — 3 failed CI runs across 1 of 3 repos. Elf wisdom: “A red sweater is only fashionable if the build turns green before lunch.” #Hackmas
 ```
+
+> ⚠️ 라이브 스냅샷(2026-12-31 09:50 KST, red)에서 `/api/share`가 만든 문구를 그대로 복사한 것 — 이 문구가 가장 최신이다. 홈페이지의 **📋 COPY X POST** 버튼도 같은 문장을 클립보드로 넘긴다.
 
 ---
 
@@ -98,7 +100,7 @@ https://ops-elf-cauoe.sprites.app
 
 | # | 시간 | 화면 / 조작 | 자막 (burn-in) | 내레이션(선택) |
 |---|---|---|---|---|
-| 1 | 0:00–0:05 | 브라우저의 **빨간 스웨터** 대시보드 상단. 리본 "DAY 2 OF HACK-MAS" → NAUGHTY CI "3 failed CI runs across 2 of 3 repos"까지 천천히 스크롤 | `My Sprite wakes up every morning and reads my GitHub…` | "Day 2 of Hack-mas. Meet Ugly Sweater Ops Elf — my personal ops agent on a Fly.io Sprite." |
+| 1 | 0:00–0:05 | 브라우저의 **빨간 스웨터** 대시보드 상단. 리본 "DAY 6 OF HACK-MAS" → NAUGHTY CI "3 failed CI runs across 1 of 3 repos"까지 천천히 스크롤 | `My Sprite wakes up every morning and reads my GitHub…` | "Day 6 of Hack-mas. Meet Ugly Sweater Ops Elf — my personal ops agent on a Fly.io Sprite." |
 | 2 | 0:05–0:11 | 픽셀 루돌프(코 깜빡) → **3-LINE ELF SUMMARY** 카드 → **TODAY'S ELF WISDOM** 카드 | `3-line LLM summary + today's elf wisdom · CI red → red sweater` | "It reads failed CI runs and open issues, then asks OpenRouter for a three-line breakfast summary." |
 | 3 | 0:11–0:17 | **SPRITES CONNECTORS** 블록 확대: `github · connected`, `openrouter · connected`, `$ sprite-env connectors list` 터미널과 `policy: deny-by-default…` 줄 | `2 Sprites connectors · deny-by-default · keys never enter the Sprite` | "Both credentials live in the Sprites gateway. The Sprite never sees a token." |
 | 4 | 0:17–0:23 | Sprite 콘솔 창: `sprite-env connectors list` 입력 → 결과 보여주기 → `curl -s http://sprite.internal/v1/gateway/list | head -c 300` 입력 | `sprite-env connectors list → same connectors, zero keys on the box` | "No GitHub token, no OpenRouter key — only the gateway URLs." |
@@ -114,7 +116,7 @@ https://ops-elf-cauoe.sprites.app
 
 ## 5. 게시 → 제출 순서 (사용자 실행)
 
-1. **[사용자]** `sprite-setup.md`대로 라이브 Sprite 배포·공개 URL 전환 완료 (`/api/status` → `"mode": "live"`).
+1. **[완료 · 2026-12-31 09:44 KST]** 라이브 Sprite 배포·공개 URL 전환 완료 (`https://ops-elf-cauoe.sprites.app/`, `/api/status` → `"mode": "live"`).
 2. **[사용자]** 데모 영상 녹화(§4) → X(또는 Bluesky/LinkedIn/Reddit)에 §3 초안으로 게시. **`@flydotio` 태그와 데모 링크 필수.**
 3. 게시물 URL 복사 → 폼의 "Link to your post…"에 기입.
 4. 제출 폼 작성(§1) → 제출 → **제출 완료 화면/이메일 캡처** 보관.
@@ -122,10 +124,10 @@ https://ops-elf-cauoe.sprites.app
 
 ## 6. 게시 전 최종 체크리스트
 
-- [ ] 공개 GitHub 레포에 `state/`, `_tmp/`, `__pycache__/`가 포함되지 않았는가 (`.gitignore` 반영됨)
-- [ ] README 상단 표의 코드·데모·게시 링크 자리표시자를 실제 URL로 교체했는가
-- [ ] 라이브 URL에서 `GET /api/status`가 `"mode": "live"` + connectors 2개 `connected`를 반환하는가
-- [ ] 스프라이트에 `github` / `openrouter` 외의 시크릿(토큰)이 환경변수로 들어가 있지 않은가
+- [x] 공개 GitHub 레포에 `state/`, `_tmp/`, `__pycache__/`가 포함되지 않았는가 (`.gitignore` 반영됨)
+- [x] README 상단 표의 코드·데모 링크를 실제 URL로 교체했는가 (게시 링크 `<post-url>`만 남음)
+- [x] 라이브 URL에서 `GET /api/status`가 `"mode": "live"` + connectors 2개 `connected`를 반환하는가
+- [x] 스프라이트에 시크릿(토큰)이 환경변수로 들어가 있지 않은가 (`env | grep -iE "token|key"` → none)
 - [ ] X/Bluesky 게시물에 `@flydotio` 태그 + 데모 링크(영상)가 들어갔는가
 - [ ] 제출 폼의 모든 필수 항목(*) 채움 (공식 규정: 복수 프로젝트 출품 가능 — 출품마다 별도 제출)
 - [ ] **2027-01-01(금) 12:00 KST 이전** 제출 (최종 마감 2027-01-02 16:59 KST)
