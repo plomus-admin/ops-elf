@@ -4,11 +4,11 @@
 
 > Built for **Fly.io Hack-mas 2026** (Dec 26, 2026 – Jan 1, 2027) · runs on **Sprites 2** · uses **2 Sprites connectors** (`github` + `openrouter`) · zero third-party dependencies (Python standard library only)
 
-| 🎄 Submission links (fill in after deploy — see [sprite-setup.md](sprite-setup.md)) | |
+| 🎄 Submission links | |
 |---|---|
 | **Code** | `https://github.com/plomus-admin/ops-elf` *(public repo)* |
-| **Demo** | `https://ops-elf-<orgcode>.sprites.app/` *(public Sprite URL)* |
-| **Post (tagging @flydotio)** | *(X / Bluesky / LinkedIn / Reddit link)* |
+| **Demo** | **https://ops-elf-cauoe.sprites.app/** *(public Sprite URL, live on Sprites 2)* |
+| **Post (tagging @flydotio)** | *(X / Bluesky / LinkedIn / Reddit link — posted after deploy)* |
 
 ---
 
@@ -38,8 +38,8 @@ Every morning at **07:00 KST**, the Sprite wakes up on a cron automation and:
 
 - **It actually runs daily.** A Sprites 2 automation (`0 7 * * *`, `Asia/Seoul`) wakes the Sprite, runs `run_ops_elf.sh` → `server.py --once` and lets it go back to sleep afterwards (`sleep_if_woken`). The snapshot persists in `state/snapshot.json`; the dashboard serves the latest snapshot and picks up new morning runs automatically.
 - **It uses Sprites connectors for real work** — not "hello world":
-  - `github` connector (OAuth): Actions runs + issues (read-only paths).
-  - `openrouter` connector (managed or BYOK): the 3-line summary + elf wisdom. If the LLM is unavailable it degrades gracefully to a rule-based summary (the sweater still works).
+  - `github` — a Sprites **Custom API** connector named `github` (points at `https://api.github.com` with a read-only fine-grained PAT stored in the Fly.io organization; policy allow-list `/repos/*`, `/user/repos*`): Actions runs + issues (read-only paths).
+  - `openrouter` — a Sprites **API-key** connector (BYOK OpenRouter key): the 3-line summary + elf wisdom. If the LLM is unavailable (missing, denied, or the key has no credit) it degrades gracefully to a rule-based summary (the sweater still works).
 - **It is ugly on purpose.** The Ugliest Sweater Award goes to "the most gloriously tacky agent anyone builds: interface, design, concept" — red/green knit texture, Comic Sans, CSS-only blinkenlights, pixel Rudolph, a ribbon, and a "TODAY'S ELF WISDOM · 오늘의 엘프 한마디" card.
 
 ---
@@ -57,7 +57,7 @@ Every morning at **07:00 KST**, the Sprite wakes up on a cron automation and:
                  │                          ├─ 2. github connector ──► gateway ──► api.github.com                     │
                  │                          │      GET …/v1/gateway/github/<conn_id>/repos/{o}/{r}/actions/runs?status=failure
                  │                          │      GET …/v1/gateway/github/<conn_id>/repos/{o}/{r}/issues?state=open   │
-                 │                          │      (NO Authorization header — the gateway holds the OAuth token)     │
+                 │                          │      (NO Authorization header — the gateway holds the stored token)   │
                  │                          │                                                                         │
                  │                          ├─ 3. openrouter connector ──► gateway ──► openrouter.ai                   │
                  │                          │      POST …/v1/gateway/openrouter/<conn_id>/v1/chat/completions        │
@@ -80,7 +80,7 @@ Every morning at **07:00 KST**, the Sprite wakes up on a cron automation and:
 | `cron.example` | Sprites 2 automation command (recommended) + HTTP API + classic crontab variant. |
 | `sprite-setup.md` | Copy-paste deployment guide: Sprite creation → connectors → access policy → service → public URL → 07:00 KST automation. (Korean, with all commands verbatim.) |
 | `Dockerfile` | Optional: run the same dashboard as a plain container. Not needed on a Sprite. |
-| `tests/test_elf.py` | 12 offline tests (unittest, mocked gateway) covering connector parsing, GitHub parsing, OpenRouter parsing, live pipeline, fallbacks, rendering, escaping. |
+| `tests/test_elf.py` | 13 offline tests (unittest, mocked gateway) covering connector parsing (incl. Custom API connectors), GitHub parsing, OpenRouter parsing, live pipeline, fallbacks, rendering, escaping. |
 
 ---
 
@@ -110,7 +110,7 @@ Useful CLI bits:
 python3 server.py --demo --once --quiet              # one demo morning run -> state/snapshot.json
 python3 server.py --demo --scenario green --dump-html out.html   # render the page with a snapshot
 python3 server.py --show                             # print the saved snapshot JSON
-python3 -m unittest discover -s tests -v             # 12 offline tests (mocked gateway)
+python3 -m unittest discover -s tests -v             # 13 offline tests (mocked gateway)
 ```
 
 ## Run it live on a Fly.io Sprite
@@ -123,8 +123,8 @@ fly sprites create -o <org> ops-elf --skip-console
 fly sprites exec -o <org> -s ops-elf -- git clone https://github.com/plomus-admin/ops-elf.git /home/sprite/ops-elf
 
 # 2. in the Fly.io dashboard: Sprites → Connectors
-#    Add connection → GitHub (OAuth)        → Access: Name Prefix "ops-elf", Allow all OFF
-#    Add connection → OpenRouter (managed)  → Access: Name Prefix "ops-elf", Allow all OFF
+#    connector: Custom API "github" (api.github.com + read-only PAT) → Access: Name Prefix "ops-elf", Allow all OFF
+#    connector: OpenRouter (account API key / managed)              → Access: Name Prefix "ops-elf", Allow all OFF
 
 # 3. check from inside the Sprite (same list as `sprite-env connectors list`)
 fly sprites exec -o <org> -s ops-elf -- sprite-env connectors list
@@ -212,7 +212,7 @@ ugly-sweater-ops-elf/
 ├── SUBMISSION_DRAFT.md  # Hack-mas submission copy, X/Bluesky drafts, 40s demo script
 ├── preview_red.png      # real screenshot: NAUGHTY CI (red sweater)
 ├── preview_green.png    # real screenshot: NICE CI (green sweater)
-├── tests/test_elf.py    # 12 offline tests (python3 -m unittest discover -s tests -v)
+├── tests/test_elf.py    # 13 offline tests (python3 -m unittest discover -s tests -v)
 └── state/               # runtime: snapshot.json, cron.log (git-ignored)
 ```
 
@@ -220,7 +220,7 @@ ugly-sweater-ops-elf/
 
 - [x] **Built during Hack-mas** (Dec 26, 2026 – Jan 1, 2027) — started 2026-12-27 KST.
 - [x] **An agent that runs on a Fly.io Sprite** — Sprite 2 `ops-elf`, `http` service on :8080, 07:00 KST automation.
-- [x] **Uses at least one Sprites connector** — two: `github` (OAuth, Actions runs + issues) and `openrouter` (managed/BYOK, 3-line summary). Both called via `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` with no `Authorization` header.
+- [x] **Uses at least one Sprites connector** — two: `github` (Sprites Custom API connector with a read-only PAT — Actions runs + issues) and `openrouter` (Sprites API-key connector — 3-line summary + elf wisdom, with a rules-based fallback if the LLM is unavailable). Both called via `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` with no `Authorization` header.
 - [x] **Share on X / Bluesky / LinkedIn / Reddit tagging `@flydotio`** — drafts + 40 s video script in [SUBMISSION_DRAFT.md](SUBMISSION_DRAFT.md); the dashboard's **📋 COPY X POST** button copies an up-to-date post.
 - [x] **Link to code + link to demo + 1–2 sentence description** — see the table at the top and SUBMISSION_DRAFT.md.
 - [x] **Fly.io rules followed** — developers everywhere are welcome and multiple projects are allowed (FAQ: "Can I submit more than one project? Yes. You can submit multiple projects to Hack-mas. Send a separate submission for each one.").

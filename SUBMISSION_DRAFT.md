@@ -3,7 +3,9 @@
 - 대상: **Fly.io Hack-mas 2026** · `https://fly.io/hackmas/` · 2026-12-26 ~ 2027-01-01
 - 마감: 공식 폼 문구 **"due by 11:59 PM Pacific on January 1"** = **2027-01-02(토) 16:59 KST** (요강 본문 "before midnight PST, Friday Jan 1" = 17:00 KST) → **안전 목표 2027-01-01(금) 12:00 KST**
 - 제출 폼(Google Forms, 2026-12-27 실측 필드): `https://docs.google.com/forms/d/e/1FAIpQLSfyfa0GMCBakU0rt54H54aFKYaVroS7R0yL96fNtbItREuRxg/viewform`
-- ⚠️ 아래 `<orgcode>` / `<post-url>` 자리표시자는 배포·게시 후 실제 값으로 바꾼다(코드 URL `https://github.com/plomus-admin/ops-elf` 반영 완료. GitHub 공개 push는 완료, 계정 생성·SNS 게시·폼 제출은 **사용자 게이트** — 하지 않았다.)
+- ✅ **배포 완료 (2026-12-31 09:44 KST)**: Fly.io Sprite `ops-elf` (org `personal`, 공개 URL **https://ops-elf-cauoe.sprites.app/**) · `/api/status` → `"mode":"live"` · 커넥터 `github`(Custom API connector, PAT) + `openrouter`(API-key connector) 둘 다 `connected` · 07:00 KST automation `morning-elf` 등록·1회 실행 exit 0
+- 남은 자리표시자: `<post-url>` (SNS 게시 후). SNS 게시·Google Form 최종 제출은 **사용자 게이트** — 아직 하지 않았다.
+- 참고(실측, 2026-12-31): ① `openrouter` 커넥터는 연결됨(connected)이나 금고의 OpenRouter 키에 크레딧이 없어 LLM 호출이 HTTP 402 → 화면은 규칙 기반 3줄 요약 폴백(`elf-offline-fallback (rules, no LLM)`)으로 정상 동작. ② GitHub PAT에 해당 레포 Issues 읽기 권한이 없어 `ai-frendly-datahub/ai-frendly-datahub-workspace`의 open issues 조회만 HTTP 403(실패 Actions runs는 정상 수집 → 빨간 스웨터).
 - 상금: Grand $2,500 · 2위 $1,500 · **Ugliest Sweater Award $1,000** · 파트너상(Box $1,500, Pinecone AirPods Pro 3, WorkOS M5Stack StopWatch, Deepgram Startup Program) · 상위 100명 스티커
 
 ---
@@ -17,9 +19,9 @@
 | **The email on your Fly.io account, if it's different from the one above** | (위와 같으면 비움) |
 | **What is your agent called?** * | `Ugly Sweater Ops Elf` |
 | **What does your agent do? A sentence or two is perfect.** * | 아래 §2 최종안 (A) |
-| **Which Sprites connector (or connectors) did you use?** * | `github` (OAuth — failed Actions runs + open issues) and `openrouter` (managed connector — 3-line LLM summary + elf wisdom). Both called through the Sprites gateway with a deny-by-default policy; no token ever enters the Sprite. |
+| **Which Sprites connector (or connectors) did you use?** * | `github` — a Sprites Custom API connector (points at `https://api.github.com` with a read-only fine-grained PAT stored in the Fly.io organization; failed Actions runs + open issues) and `openrouter` — a Sprites API-key connector (my own OpenRouter key; 3-line LLM summary + elf wisdom, falling back to a rule-based summary if the LLM is unavailable). Both called through the Sprites gateway with a deny-by-default policy scoped to the name prefix `ops-elf`; no token ever enters the Sprite. |
 | **Link to your code (public github repo)** * | `https://github.com/plomus-admin/ops-elf` |
-| **Link to your demo (tell your agent to make the url public)** * | `https://ops-elf-<orgcode>.sprites.app/` (공개 전환: `fly sprites config update -o <org> ops-elf --url-auth public`) |
+| **Link to your demo (tell your agent to make the url public)** * | `https://ops-elf-cauoe.sprites.app/` (공개 전환 완료: `--url-auth public`) |
 | **Link to your post on X, Bluesky, LinkedIn, or Reddit (the one where you tagged @flydotio)** * | §3에서 게시한 뒤 그 URL `<post-url>` |
 | **Is there anything else you'd like the judges to know?** | 아래 §2 최종안 (B) |
 
@@ -33,7 +35,7 @@
 
 ### (B) "Anything else you'd like the judges to know?" — 최종안
 
-> Two Sprites connectors do real work here: `github` (OAuth, read-only Actions runs + issues) and `openrouter` (managed, 3-line summary + elf wisdom). The Sprite holds zero credentials — every call goes to `http://sprite.internal/v1/gateway/<provider>/<connection_id>/...` with no Authorization header, under a deny-by-default access policy scoped to the Sprite name prefix `ops-elf`. A Sprites 2 automation runs the agent daily at 07:00 KST (`Asia/Seoul`, `sleep_if_woken`), the snapshot persists in `state/snapshot.json`, and the dashboard also ships a keyless `--demo` mode with **BREAK CI (red)** / **FIX CI (green)** buttons so you can flip the sweater yourself at the demo URL. Runtime is Python 3 standard library only (zero dependencies); offline tests: `python3 -m unittest discover -s tests -v`. It is also aiming for the Ugliest Sweater Award, on purpose.
+> Two Sprites connectors do real work here: `github` (a Sprites Custom API connector on `https://api.github.com` with a read-only fine-grained PAT stored in the Fly.io organization — Actions runs + issues) and `openrouter` (a Sprites API-key connector with my own OpenRouter key — 3-line summary + elf wisdom; if the LLM is unavailable the dashboard falls back to a rule-based summary so the sweater still works). The Sprite holds zero credentials — every call goes to `http://sprite.internal/v1/gateway/<provider>/<connection_id>/...` with no Authorization header, under a deny-by-default access policy scoped to the Sprite name prefix `ops-elf` (path allow-lists: `/repos/*`, `/user/repos*` for GitHub; `/v1/chat/completions` for OpenRouter). A Sprites 2 automation runs the agent daily at 07:00 KST (`Asia/Seoul`, `sleep_if_woken`), the snapshot persists in `state/snapshot.json`, and the dashboard also ships a keyless `--demo` mode with **BREAK CI (red)** / **FIX CI (green)** buttons so you can flip the sweater yourself at the demo URL. Runtime is Python 3 standard library only (zero dependencies); offline tests: `python3 -m unittest discover -s tests -v`. It is also aiming for the Ugliest Sweater Award, on purpose.
 
 ### (C) 1문장 초단축 (한 줄 소개가 필요할 때)
 
@@ -53,7 +55,7 @@
 
 Reads failed CI + open issues via Sprites connectors (github + openrouter), knits a 3-line summary onto an ugly sweater dashboard. CI red = red sweater · green = green
 
-https://ops-elf-<orgcode>.sprites.app
+https://ops-elf-cauoe.sprites.app
 ```
 
 ### 3-2. X (첫 답글 — 코드 링크 + 커넥터 보안 포인트, 225 가중치/280)
@@ -68,7 +70,7 @@ Code: https://github.com/plomus-admin/ops-elf
 
 ```
 🎄 Hack-mas Day 2: Ugly Sweater Ops Elf — a personal agent on a @flydotio Sprite. Reads failed CI + open issues via Sprites connectors (github + openrouter) and knits a 3-line summary onto an ugly sweater dashboard: CI red = red sweater, green = green sweater.
-https://ops-elf-<orgcode>.sprites.app
+https://ops-elf-cauoe.sprites.app
 ```
 
 *(Bluesky는 `@flydotio` 계정 핸들을 실제로 멘션하려면 `fly.io` 핸들로 검색해 태그하고, 안 되면 텍스트 `@flydotio` 그대로 남긴다.)*
@@ -76,7 +78,7 @@ https://ops-elf-<orgcode>.sprites.app
 ### 3-4. LinkedIn / Reddit용 (선택, 짧은 본문)
 
 > **I built a daily personal ops agent for Fly.io Hack-mas — and made it as ugly as possible on purpose.**
-> Ugly Sweater Ops Elf runs on a Fly.io Sprite and uses two Sprites connectors (`github` + `openrouter`) so no API key ever lives on the machine: every morning at 07:00 KST it reads failed GitHub Actions runs and open issues, gets a 3-line LLM summary, and hangs it on a knitted-sweater dashboard that turns fully red when CI is failing and green when everything passes. Demo: https://ops-elf-<orgcode>.sprites.app — Code: https://github.com/plomus-admin/ops-elf — built for @flydotio #Hackmas
+> Ugly Sweater Ops Elf runs on a Fly.io Sprite and uses two Sprites connectors (`github` + `openrouter`) so no API key ever lives on the machine: every morning at 07:00 KST it reads failed GitHub Actions runs and open issues, gets a 3-line LLM summary, and hangs it on a knitted-sweater dashboard that turns fully red when CI is failing and green when everything passes. Demo: https://ops-elf-cauoe.sprites.app — Code: https://github.com/plomus-admin/ops-elf — built for @flydotio #Hackmas
 
 ### 3-5. 앱의 "📋 COPY X POST" 버튼이 만드는 문구 (실시간용)
 
@@ -90,7 +92,7 @@ https://ops-elf-<orgcode>.sprites.app
 
 ## 4. 데모 영상 녹화 스크립트 (30~40초, 1080p · 16:9 권장)
 
-- **준비**: ① 라이브 Sprite의 공개 URL 열어 두기(빨간 스웨터 상태 = 실제 CI 실패가 있는 날) ② Sprite 콘솔(`fly sprites console -o <org> -s ops-elf`) 열어 두기 ③ `https://ops-elf-<orgcode>.sprites.app/api/status`는 새 탭에 ④ README 탭 ⑤ 화면 녹화(1080p, 30/60fps) 시작 → 커서는 천천히, 스크롤은 부드럽게.
+- **준비**: ① 라이브 Sprite의 공개 URL 열어 두기(빨간 스웨터 상태 = 실제 CI 실패가 있는 날) ② Sprite 콘솔(`fly sprites console -o <org> -s ops-elf`) 열어 두기 ③ `https://ops-elf-cauoe.sprites.app/api/status`는 새 탭에 ④ README 탭 ⑤ 화면 녹화(1080p, 30/60fps) 시작 → 커서는 천천히, 스크롤은 부드럽게.
 - **음악**: 반드시 자체 생성 음악 또는 무음 (타인 음원 금지). 자막은 번인(burn-in) 권장.
 - **길이**: 36~40초를 넘기지 않는다. X는 140초까지지만 요강은 "short demo".
 
