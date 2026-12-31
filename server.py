@@ -288,6 +288,41 @@ def _normalize_conn(entry: dict) -> dict:
     return {"provider": provider, "connection_id": cid, "gateway_base_url": gbu, "auth_style": style}
 
 
+def _promote_custom_api(entries: list[dict]) -> list[dict]:
+    """Expose a Sprites `custom_api` connector as the provider it fronts.
+
+    Sprites lists every Custom API connector under provider `custom_api`, with the
+    connector's name in provider_account_id / display_name and the upstream host in
+    base_api_url. A connector named `github` (or pointing at api.github.com) is
+    treated as the `github` provider here so the elf can call it the same way as a
+    first-class connector; auth_style is marked "custom-api" so the dashboard says
+    how it is wired (BYOK token held by the gateway, never on the Sprite).
+    """
+    out = []
+    for entry in entries or []:
+        if not isinstance(entry, dict) or str(entry.get("provider") or "").lower() != "custom_api":
+            out.append(entry)
+            continue
+        ident = " ".join(
+            str(entry.get(k) or "")
+            for k in ("provider_account_id", "provider_account_name", "display_name", "name", "description")
+        ).lower()
+        base = str(entry.get("base_api_url") or entry.get("upstream_host") or "").lower()
+        target = None
+        if "github" in ident or "api.github.com" in base:
+            target = "github"
+        elif "openrouter" in ident or "openrouter.ai" in base:
+            target = "openrouter"
+        if target:
+            promoted = dict(entry)
+            promoted["provider"] = target
+            promoted["auth_style"] = "custom-api"
+            out.append(promoted)
+        else:
+            out.append(entry)
+    return out
+
+
 def discover_connectors() -> dict:
     """Find which Sprites connectors this Sprite may use.
 
@@ -310,8 +345,8 @@ def discover_connectors() -> dict:
             continue
         if isinstance(data, dict):
             info["source"] = f"gateway-list ({url})"
-            info["connections"] = [_normalize_conn(e) for e in _as_conn_entries(data.get("connections"))]
-            info["restricted"] = [_normalize_conn(e) for e in _as_conn_entries(data.get("restricted"))]
+            info["connections"] = [_normalize_conn(e) for e in _promote_custom_api(_as_conn_entries(data.get("connections")))]
+            info["restricted"] = [_normalize_conn(e) for e in _promote_custom_api(_as_conn_entries(data.get("restricted")))]
             info["available"] = [_normalize_conn(e) for e in _as_conn_entries(data.get("available"))]
             return _apply_gateway_env(info)
 
@@ -329,8 +364,8 @@ def discover_connectors() -> dict:
                 if isinstance(data, (dict, list)):
                     block = data if isinstance(data, dict) else {"connections": data}
                     info["source"] = "sprite-env connectors list"
-                    info["connections"] = [_normalize_conn(e) for e in _as_conn_entries(block.get("connections") or block)]
-                    info["restricted"] = [_normalize_conn(e) for e in _as_conn_entries(block.get("restricted"))]
+                    info["connections"] = [_normalize_conn(e) for e in _promote_custom_api(_as_conn_entries(block.get("connections") or block))]
+                    info["restricted"] = [_normalize_conn(e) for e in _promote_custom_api(_as_conn_entries(block.get("restricted")))]
                     info["available"] = [_normalize_conn(e) for e in _as_conn_entries(block.get("available"))]
                     if info["connections"] or info["restricted"]:
                         return _apply_gateway_env(info)
@@ -826,12 +861,15 @@ def build_connector_view(info: dict, mode: str, model: str | None = None) -> dic
     for provider, note in specs:
         conn = next((c for c in conns if (c.get("provider") or "") == provider and c.get("gateway_base_url")), None)
         if conn:
+            style = conn.get("auth_style") or ("oauth" if provider == "github" else "managed")
+            if provider == "github" and style == "custom-api":
+                note = "Custom API connector · read Actions runs + issues"
             items.append({
                 "provider": provider,
                 "status": "connected",
                 "connection_id": conn.get("connection_id") or "",
                 "gateway_base_url": conn.get("gateway_base_url") or "",
-                "auth_style": conn.get("auth_style") or ("oauth" if provider == "github" else "managed"),
+                "auth_style": style,
                 "note": note,
             })
             continue
