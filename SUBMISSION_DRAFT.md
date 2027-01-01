@@ -5,7 +5,7 @@
 - 제출 폼(Google Forms, 2026-12-27 실측 필드): `https://docs.google.com/forms/d/e/1FAIpQLSfyfa0GMCBakU0rt54H54aFKYaVroS7R0yL96fNtbItREuRxg/viewform`
 - ✅ **배포 완료 (2026-12-31 09:44 KST)**: Fly.io Sprite `ops-elf` (org `personal`, 공개 URL **https://ops-elf-cauoe.sprites.app/**) · `/api/status` → `"mode":"live"` · 커넥터 `github`(Custom API connector, PAT) + `openrouter`(API-key connector) 둘 다 `connected` · 07:00 KST automation `morning-elf` 등록·1회 실행 exit 0
 - 남은 자리표시자: `<post-url>` (SNS 게시 후). SNS 게시·Google Form 최종 제출은 **사용자 게이트** — 아직 하지 않았다.
-- 참고(실측, 2026-12-31): ① `openrouter` 커넥터는 연결됨(connected)이나 금고의 OpenRouter 키에 크레딧이 없어 LLM 호출이 HTTP 402 → 화면은 규칙 기반 3줄 요약 폴백(`elf-offline-fallback (rules, no LLM)`)으로 정상 동작. ② GitHub PAT에 해당 레포 Issues 읽기 권한이 없어 `ai-frendly-datahub/ai-frendly-datahub-workspace`의 open issues 조회만 HTTP 403(실패 Actions runs는 정상 수집 → 빨간 스웨터).
+- 참고(실측, 2027-01-01 09:58 KST): ① `openrouter` 커넥터(BYOK API 키 — `/api/status`의 `auth_style: "byok"`, `connection_type: api_key`)로 무료 모델 `nvidia/nemotron-3.5-super-vl:free`를 호출해 **실제 LLM 3줄 요약이 생성됨**(`summary.source: "openrouter · nvidia/nemotron-3.5-super-vl:free"`, `llm.ok: true`, `cost_usd: 0.0`, `reasoning: {"enabled": false}`). 크레딧 없는 키에서 유료 `openrouter/auto`는 HTTP 402였으므로 `:free` 모델로 전환하고, 429(공유 무료 풀 혼잡)에 대비해 무료 폴백(`nvidia/nemotron-3.5-lightning:free → particle-ai/particle-1:free → openrouter/free`)을 둠. ② GitHub PAT의 Issues 읽기 권한이 없는 비공개 레포 `ai-frendly-datahub/ai-frendly-datahub-workspace`는 `OPS_ELF_REPOS`에서 제외 → 감시 레포는 `plomus-admin/ops-elf`, `plomus-company/plomus-web`, `plomus-company/plomus-contracts`(모두 200 OK). 현재 `warnings: []`·실패 CI 0건(초록 스웨터 `NICE CI`)·열린 이슈 1건. ③ 라이브 화면에는 DEMO 버튼(BREAK CI / FIX CI)이 렌더되지 않고, 원시 WARNINGS 원문은 화면이 아니라 `/api/status`에만 남는다.
 - 상금: Grand $2,500 · 2위 $1,500 · **Ugliest Sweater Award $1,000** · 파트너상(Box $1,500, Pinecone AirPods Pro 3, WorkOS M5Stack StopWatch, Deepgram Startup Program) · 상위 100명 스티커
 
 ---
@@ -82,13 +82,13 @@ https://ops-elf-cauoe.sprites.app
 
 ### 3-5. 앱의 "📋 COPY X POST" 버튼이 만드는 문구 (실시간용)
 
-`GET /api/share` (= 화면의 COPY X POST 버튼)가 현재 스냅샷으로 X 가중치 280 이내(해시태그 보존, 엘프 한마디부터 줄임) 게시문을 자동 생성한다. 라이브 스냅샷(red, 2026-12-31 09:50 KST) 기준 예:
+`GET /api/share` (= 화면의 COPY X POST 버튼)가 현재 스냅샷으로 X 가중치 280 이내(해시태그 보존, 엘프 한마디부터 줄임) 게시문을 자동 생성한다. 라이브 스냅샷(green, 2027-01-01 09:58 KST) 기준 예:
 
 ```
-🧶🔴 Day 6 of Hack-mas: my Ugly Sweater Ops Elf woke on a @flydotio Sprite and read 3 GitHub repos via Sprites connectors — 3 failed CI runs across 1 of 3 repos. Elf wisdom: “A red sweater is only fashionable if the build turns green before lunch.” #Hackmas
+🧶🟢 Day 7 of Hack-mas: my Ugly Sweater Ops Elf woke on a @flydotio Sprite and read 3 GitHub repos via Sprites connectors — All 3 repos green — 0 failed runs this morning. Elf wisdom: “A green pipeline is the best gift, but an ignored issue is just coal in a pretty…” #Hackmas
 ```
 
-> ⚠️ 라이브 스냅샷(2026-12-31 09:50 KST, red)에서 `/api/share`가 만든 문구를 그대로 복사한 것 — 이 문구가 가장 최신이다. 홈페이지의 **📋 COPY X POST** 버튼도 같은 문장을 클립보드로 넘긴다.
+> ⚠️ 라이브 스냅샷(2027-01-01 09:58 KST, green)에서 `/api/share`가 만든 문구를 그대로 복사한 것 — 이 문구가 가장 최신이다. 홈페이지의 **📋 COPY X POST** 버튼도 같은 문장을 클립보드로 넘긴다. (§3-1~3-4의 SNS 초안 문구는 2026-12-31 작성 당시의 "Day 6" 표기를 그대로 두었다 — 게시 전에 날짜·상태에 맞게 다듬는다.)
 
 ---
 
