@@ -95,9 +95,9 @@ SUBMIT_DEADLINE_KST = SUBMIT_DEADLINE_PST.astimezone(KST)
 # Free OpenRouter models only: the BYOK key stored in the openrouter connector has no
 # paid credits, so anything billed returns HTTP 402. OPS_ELF_MODEL is tried first; the
 # rest are $0 `:free` fallbacks used when a model is rate-limited upstream or retired.
-DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
+DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 DEFAULT_FALLBACK_MODELS = [
-    "nvidia/nemotron-3.5-super-vl:free",
+    "nvidia/nemotron-3.5-lightning:free",
     "particle-ai/particle-1:free",
     "openrouter/free",
 ]

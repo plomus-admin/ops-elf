@@ -154,8 +154,8 @@ Verify: `curl -s https://ops-elf-<orgcode>.sprites.app/api/status` → `"mode": 
 | Variable | Default | Meaning |
 |---|---|---|
 | `OPS_ELF_REPOS` | *(auto)* | Comma-separated `owner/repo` list to watch. If unset, the elf asks `GET /user/repos?sort=pushed` for the 3 most recently pushed repositories. |
-| `OPS_ELF_MODEL` | `nvidia/nemotron-3.5-lightning:free` | OpenRouter model id for the 3-line summary. The default is a $0 `:free` model — the BYOK key on this Sprite has no paid credits. |
-| `OPS_ELF_MODEL_FALLBACKS` | `nvidia/nemotron-3.5-super-vl:free,particle-ai/particle-1:free,openrouter/free` | Comma-separated free model ids tried in order when the primary answers an error (e.g. HTTP 429 on a shared free pool). Set to an empty string to disable fallbacks. |
+| `OPS_ELF_MODEL` | `nvidia/nemotron-3.5-super-vl:free` | OpenRouter model id for the 3-line summary. The default is a $0 `:free` model — the BYOK key on this Sprite has no paid credits. |
+| `OPS_ELF_MODEL_FALLBACKS` | `nvidia/nemotron-3.5-lightning:free,particle-ai/particle-1:free,openrouter/free` | Comma-separated free model ids tried in order when the primary answers an error (e.g. HTTP 429 on a shared free pool). Set to an empty string to disable fallbacks. |
 | `OPS_ELF_MAX_RUNS_PER_REPO` | `3` | Failed runs shown per repo. |
 | `OPS_ELF_MAX_ISSUES_PER_REPO` | `4` | Open issues shown per repo. |
 | `OPS_ELF_DEMO_SCENARIO` | `red` | Demo mode scenario (`red` or `green`). |
@@ -188,7 +188,7 @@ Verify: `curl -s https://ops-elf-<orgcode>.sprites.app/api/status` → `"mode": 
   "verdict": {"sweater": "red", "label": "NAUGHTY CI", "headline": "3 failed CI runs across 2 of 3 repos", "subline": "…"},
   "totals": {"repos": 3, "repos_failing": 2, "failed_runs": 3, "open_issues": 4},
   "repos": [{"full_name": "owner/repo", "failed_runs": [{"workflow": "…", "run_number": 412, "branch": "main", "age": "2h ago", "url": "…"}], "open_issues": [{"number": 37, "title": "…", "labels": ["bug"], "age": "3d ago", "url": "…"}]}],
-  "summary": {"lines": ["…", "…", "…"], "wisdom": "…", "source": "openrouter · nvidia/nemotron-3.5-lightning:free"},
+  "summary": {"lines": ["…", "…", "…"], "wisdom": "…", "source": "openrouter · nvidia/nemotron-3.5-super-vl:free"},
   "connectors": {"source": "gateway-list (http://sprite.internal/v1/gateway/list)", "items": [{"provider": "github", "status": "connected", "connection_id": "conn_…"}]},
   "warnings": []
 }
@@ -197,7 +197,7 @@ Verify: `curl -s https://ops-elf-<orgcode>.sprites.app/api/status` → `"mode": 
 ## How the 3-line summary is made
 
 - Prompt (`ELF_SYSTEM_PROMPT` in `server.py`) asks OpenRouter for **JSON only**: `{"lines": [3 strings ≤ ~110 chars], "wisdom": "one line"}` — line 1 = most urgent failed CI run, line 2 = oldest open issue, line 3 = one concrete action for today. Ages and repo names are computed in Python and passed in the digest, so the model never has to guess dates.
-- Only **$0 `:free` models** are called: `OPS_ELF_MODEL` (default `nvidia/nemotron-3.5-lightning:free`) first, then the `OPS_ELF_MODEL_FALLBACKS` list (`nvidia/nemotron-3.5-super-vl:free`, `particle-ai/particle-1:free`, `openrouter/free`) when a shared free pool answers HTTP 429. The request sends `"reasoning": {"enabled": false}` so reasoning models do not spend the whole token budget on hidden thinking and return empty `content`. The `openrouter` connector is a BYOK API-key connector, reported as `"auth_style": "byok"`.
+- Only **$0 `:free` models** are called: `OPS_ELF_MODEL` (default `nvidia/nemotron-3.5-super-vl:free`) first, then the `OPS_ELF_MODEL_FALLBACKS` list (`nvidia/nemotron-3.5-lightning:free`, `particle-ai/particle-1:free`, `openrouter/free`) when a shared free pool answers HTTP 429. The request sends `"reasoning": {"enabled": false}` so reasoning models do not spend the whole token budget on hidden thinking and return empty `content`. The `openrouter` connector is a BYOK API-key connector, reported as `"auth_style": "byok"`.
 - The response is validated (3 strings + wisdom); anything missing is filled from the **offline rule-based summary** (`offline_summary()`), which is also the whole fallback when the OpenRouter connector is missing or denied. The snapshot always says which source produced the text (`summary.source`: `openrouter · <model>` or `elf-offline-fallback (rules, no LLM)`).
 
 ## Project layout
