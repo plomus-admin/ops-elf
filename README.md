@@ -8,7 +8,10 @@
 |---|---|
 | **Code** | `https://github.com/plomus-admin/ops-elf` *(public repo)* |
 | **Demo** | **https://ops-elf-cauoe.sprites.app/** *(public Sprite URL, live on Sprites 2)* |
-| **Post (tagging @flydotio)** | *(X / Bluesky / LinkedIn / Reddit link — posted after deploy)* |
+| **Post (tagging @flydotio)** | **https://x.com/plomus_official/status/2138803564759986662** *(X · @plomus_official · posted 2027-01-01)* |
+
+> **Live, verified 2027-01-01 09:58 KST (commit `3ad5971`)**: `curl -s https://ops-elf-cauoe.sprites.app/api/status` → `"mode": "live"`, connectors `github` + `openrouter` both `connected`, `"sweater": "green"` (`NICE CI` — 3 repos checked, 0 failed runs, 1 open issue), 3-line summary from `openrouter · nvidia/nemotron-3.5-super-vl:free` (`cost_usd: 0.0`), `warnings: []`. Try it: `curl -s https://ops-elf-cauoe.sprites.app/api/status | python3 -m json.tool`
+> **X post (tagged @flydotio)**: https://x.com/plomus_official/status/2138803564759986662 — follow-up replies carry the code link and the `/api/status` proof.
 
 ---
 
@@ -223,7 +226,7 @@ ugly-sweater-ops-elf/
 - [x] **Built during Hack-mas** (Dec 26, 2026 – Jan 1, 2027) — started 2026-12-27 KST.
 - [x] **An agent that runs on a Fly.io Sprite** — Sprite 2 `ops-elf`, `http` service on :8080, 07:00 KST automation.
 - [x] **Uses at least one Sprites connector** — two: `github` (Sprites Custom API connector with a read-only PAT — Actions runs + issues) and `openrouter` (Sprites API-key connector — 3-line summary + elf wisdom, with a rules-based fallback if the LLM is unavailable). Both called via `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>` with no `Authorization` header.
-- [x] **Share on X / Bluesky / LinkedIn / Reddit tagging `@flydotio`** — drafts + 40 s video script in [SUBMISSION_DRAFT.md](SUBMISSION_DRAFT.md); the dashboard's **📋 COPY X POST** button copies an up-to-date post.
+- [x] **Share on X / Bluesky / LinkedIn / Reddit tagging `@flydotio`** — posted on X on 2027-01-01: https://x.com/plomus_official/status/2138803564759986662 (main post tagging `@flydotio` + live dashboard screenshots, with follow-up replies carrying the code link and `/api/status` proof). Drafts + 40 s video script in [SUBMISSION_DRAFT.md](SUBMISSION_DRAFT.md); the dashboard's **📋 COPY X POST** button copies an up-to-date post.
 - [x] **Link to code + link to demo + 1–2 sentence description** — see the table at the top and SUBMISSION_DRAFT.md.
 - [x] **Fly.io rules followed** — developers everywhere are welcome and multiple projects are allowed (FAQ: "Can I submit more than one project? Yes. You can submit multiple projects to Hack-mas. Send a separate submission for each one.").
 
