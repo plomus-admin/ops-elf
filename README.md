@@ -80,7 +80,7 @@ Every morning at **07:00 KST**, the Sprite wakes up on a cron automation and:
 | `cron.example` | Sprites 2 automation command (recommended) + HTTP API + classic crontab variant. |
 | `sprite-setup.md` | Copy-paste deployment guide: Sprite creation → connectors → access policy → service → public URL → 07:00 KST automation. (Korean, with all commands verbatim.) |
 | `Dockerfile` | Optional: run the same dashboard as a plain container. Not needed on a Sprite. |
-| `tests/test_elf.py` | 13 offline tests (unittest, mocked gateway) covering connector parsing (incl. Custom API connectors), GitHub parsing, OpenRouter parsing, live pipeline, fallbacks, rendering, escaping. |
+| `tests/test_elf.py` | 16 offline tests (unittest, mocked gateway) covering connector parsing (incl. Custom API connectors and BYOK `auth_style`), GitHub parsing, OpenRouter parsing (reasoning-off payload, free-model fallback), live pipeline, fallbacks, rendering (live hides demo buttons + raw warnings), escaping. |
 
 ---
 
@@ -91,7 +91,7 @@ Sprites connectors are **deny-by-default**: a connector with no access policy re
 - **No secret ever touches the Sprite or this repo.** There is no code path that reads a GitHub/OpenRouter token; requests to the gateway deliberately carry **no `Authorization` header** (`http_json()` in `server.py`). The gateway authenticates the calling Sprite by its identity and injects the stored credential.
 - **Deny-by-default respected, never bypassed.** If the policy does not match this Sprite, the gateway answers `401/403`; the app reports it honestly in the UI (`connector denied: check the connector's access policy / name prefix 'ops-elf'`) and in `/api/status` as `restricted` / `missing` — it never falls back to asking for a raw key.
 - **Least privilege in the dashboard:** grant only Sprites whose name starts with `ops-elf` (Name Prefix), leave **Allow all sprites** OFF. For tighter path control, the Connectors API supports endpoint allow-/block-lists (e.g. allow `/repos/*` and `/user/repos` only for GitHub; `/v1/chat/completions` only for OpenRouter).
-- **Public URL safety:** the demo is read-only by default. `POST /api/run` in live mode is rate-limited (1 run / 20 s) and `POST /api/demo/scenario` returns `400` in live mode. All GitHub text is HTML-escaped; URLs must be `http(s)`; a strict CSP (`default-src 'self'`) and `nosniff` are sent on every response.
+- **Public URL safety:** the demo is read-only by default. `POST /api/run` in live mode is rate-limited (1 run / 20 s) and `POST /api/demo/scenario` returns `400` in live mode — the **BREAK CI / FIX CI** buttons are only rendered when the server actually runs with `--demo` (a live page has no such buttons at all). Raw gateway errors live only in `GET /api/status` (`warnings`, `llm.note`); the rendered page never shows them. All GitHub text is HTML-escaped; URLs must be `http(s)`; a strict CSP (`default-src 'self'`) and `nosniff` are sent on every response.
 - **Proof in the UI:** the **SPRITES CONNECTORS** block renders the same information as `sprite-env connectors list` (`github connected conn_…`, `openrouter connected conn_…`) plus the policy line *"deny-by-default · gateway injects credentials · the Sprite sends no Authorization header"*.
 
 ---
@@ -110,7 +110,7 @@ Useful CLI bits:
 python3 server.py --demo --once --quiet              # one demo morning run -> state/snapshot.json
 python3 server.py --demo --scenario green --dump-html out.html   # render the page with a snapshot
 python3 server.py --show                             # print the saved snapshot JSON
-python3 -m unittest discover -s tests -v             # 13 offline tests (mocked gateway)
+python3 -m unittest discover -s tests -v             # 16 offline tests (mocked gateway)
 ```
 
 ## Run it live on a Fly.io Sprite
@@ -154,7 +154,8 @@ Verify: `curl -s https://ops-elf-<orgcode>.sprites.app/api/status` → `"mode": 
 | Variable | Default | Meaning |
 |---|---|---|
 | `OPS_ELF_REPOS` | *(auto)* | Comma-separated `owner/repo` list to watch. If unset, the elf asks `GET /user/repos?sort=pushed` for the 3 most recently pushed repositories. |
-| `OPS_ELF_MODEL` | `openrouter/auto` | OpenRouter model id for the 3-line summary. |
+| `OPS_ELF_MODEL` | `nvidia/nemotron-3.5-lightning:free` | OpenRouter model id for the 3-line summary. The default is a $0 `:free` model — the BYOK key on this Sprite has no paid credits. |
+| `OPS_ELF_MODEL_FALLBACKS` | `nvidia/nemotron-3.5-super-vl:free,particle-ai/particle-1:free,openrouter/free` | Comma-separated free model ids tried in order when the primary answers an error (e.g. HTTP 429 on a shared free pool). Set to an empty string to disable fallbacks. |
 | `OPS_ELF_MAX_RUNS_PER_REPO` | `3` | Failed runs shown per repo. |
 | `OPS_ELF_MAX_ISSUES_PER_REPO` | `4` | Open issues shown per repo. |
 | `OPS_ELF_DEMO_SCENARIO` | `red` | Demo mode scenario (`red` or `green`). |
@@ -187,7 +188,7 @@ Verify: `curl -s https://ops-elf-<orgcode>.sprites.app/api/status` → `"mode": 
   "verdict": {"sweater": "red", "label": "NAUGHTY CI", "headline": "3 failed CI runs across 2 of 3 repos", "subline": "…"},
   "totals": {"repos": 3, "repos_failing": 2, "failed_runs": 3, "open_issues": 4},
   "repos": [{"full_name": "owner/repo", "failed_runs": [{"workflow": "…", "run_number": 412, "branch": "main", "age": "2h ago", "url": "…"}], "open_issues": [{"number": 37, "title": "…", "labels": ["bug"], "age": "3d ago", "url": "…"}]}],
-  "summary": {"lines": ["…", "…", "…"], "wisdom": "…", "source": "openrouter · openrouter/auto"},
+  "summary": {"lines": ["…", "…", "…"], "wisdom": "…", "source": "openrouter · nvidia/nemotron-3.5-lightning:free"},
   "connectors": {"source": "gateway-list (http://sprite.internal/v1/gateway/list)", "items": [{"provider": "github", "status": "connected", "connection_id": "conn_…"}]},
   "warnings": []
 }
@@ -196,6 +197,7 @@ Verify: `curl -s https://ops-elf-<orgcode>.sprites.app/api/status` → `"mode": 
 ## How the 3-line summary is made
 
 - Prompt (`ELF_SYSTEM_PROMPT` in `server.py`) asks OpenRouter for **JSON only**: `{"lines": [3 strings ≤ ~110 chars], "wisdom": "one line"}` — line 1 = most urgent failed CI run, line 2 = oldest open issue, line 3 = one concrete action for today. Ages and repo names are computed in Python and passed in the digest, so the model never has to guess dates.
+- Only **$0 `:free` models** are called: `OPS_ELF_MODEL` (default `nvidia/nemotron-3.5-lightning:free`) first, then the `OPS_ELF_MODEL_FALLBACKS` list (`nvidia/nemotron-3.5-super-vl:free`, `particle-ai/particle-1:free`, `openrouter/free`) when a shared free pool answers HTTP 429. The request sends `"reasoning": {"enabled": false}` so reasoning models do not spend the whole token budget on hidden thinking and return empty `content`. The `openrouter` connector is a BYOK API-key connector, reported as `"auth_style": "byok"`.
 - The response is validated (3 strings + wisdom); anything missing is filled from the **offline rule-based summary** (`offline_summary()`), which is also the whole fallback when the OpenRouter connector is missing or denied. The snapshot always says which source produced the text (`summary.source`: `openrouter · <model>` or `elf-offline-fallback (rules, no LLM)`).
 
 ## Project layout
@@ -212,7 +214,7 @@ ugly-sweater-ops-elf/
 ├── SUBMISSION_DRAFT.md  # Hack-mas submission copy, X/Bluesky drafts, 40s demo script
 ├── preview_red.png      # real screenshot: NAUGHTY CI (red sweater)
 ├── preview_green.png    # real screenshot: NICE CI (green sweater)
-├── tests/test_elf.py    # 13 offline tests (python3 -m unittest discover -s tests -v)
+├── tests/test_elf.py    # 16 offline tests (python3 -m unittest discover -s tests -v)
 └── state/               # runtime: snapshot.json, cron.log (git-ignored)
 ```
 

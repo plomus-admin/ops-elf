@@ -124,7 +124,7 @@ connector: { provider: github, id: conn_xxx, gateway_base_url: http://sprite.int
 fly sprites services register -o $ORG -s $SPRITE http \
   --port 8080 --protocol http --restart always \
   --env OPS_ELF_REPOS=<owner>/<repo1>,<owner>/<repo2> \
-  --env OPS_ELF_MODEL=openrouter/auto \
+  --env OPS_ELF_MODEL=nvidia/nemotron-3.5-lightning:free \
   -- python3 /home/sprite/ops-elf/server.py --port 8080
 
 # 서비스 상태 (runtime.ready: true 가 될 때까지 몇 초)
@@ -135,7 +135,7 @@ fly sprites exec -o $ORG -s $SPRITE -- /home/sprite/ops-elf/run_ops_elf.sh
 fly sprites exec -o $ORG -s $SPRITE -- sh -lc 'tail -n 5 /home/sprite/ops-elf/state/cron.log'
 ```
 
-`OPS_ELF_MODEL`은 OpenRouter 모델 id다(예: 무료/저가 모델로 바꾸려면 `openrouter/auto` 대신 해당 id). 요약이 실패해도 규칙 기반 폴백으로 스웨터는 정상 표시된다.
+`OPS_ELF_MODEL`은 OpenRouter 모델 id다. 기본값은 $0 무료 모델 `nvidia/nemotron-3.5-lightning:free`이고, 크레딧 없는 BYOK 키로는 유료 모델(`openrouter/auto` 등)이 HTTP 402를 돌려주므로 `:free` 모델만 쓴다. 무료 모델이 429(공유 풀 혼잡)를 돌려주면 `OPS_ELF_MODEL_FALLBACKS`의 무료 모델들(`nvidia/nemotron-3.5-super-vl:free`, `particle-ai/particle-1:free`, `openrouter/free`)을 차례로 시도한다. 요약이 모두 실패해도 규칙 기반 폴백으로 스웨터는 정상 표시된다.
 
 ---
 

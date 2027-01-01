@@ -92,7 +92,15 @@ HACKMAS_DAYS = 7
 SUBMIT_DEADLINE_PST = datetime(2027, 1, 2, 0, 0, 0, tzinfo=PST)
 SUBMIT_DEADLINE_KST = SUBMIT_DEADLINE_PST.astimezone(KST)
 
-DEFAULT_MODEL = "openrouter/auto"
+# Free OpenRouter models only: the BYOK key stored in the openrouter connector has no
+# paid credits, so anything billed returns HTTP 402. OPS_ELF_MODEL is tried first; the
+# rest are $0 `:free` fallbacks used when a model is rate-limited upstream or retired.
+DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning:free"
+DEFAULT_FALLBACK_MODELS = [
+    "nvidia/nemotron-3.5-super-vl:free",
+    "particle-ai/particle-1:free",
+    "openrouter/free",
+]
 
 # Sprites 2 gateway list (returns the same list as `sprite-env connectors list`)
 GATEWAY_LIST_URLS = [
@@ -278,13 +286,17 @@ def _normalize_conn(entry: dict) -> dict:
         or entry.get("gateway")
         or ""
     )
-    style = str(
+    raw_style = str(
         entry.get("auth_style")
         or entry.get("credential_style")
         or entry.get("auth_type")
         or entry.get("credential_type")
+        or entry.get("connection_type")  # what the Sprites gateway list actually returns
         or ""
-    )
+    ).strip().lower()
+    # The gateway says `connection_type: "api_key"` for a connector that holds the
+    # user's own key (BYOK) — report that as `byok`, not as a Sprites-billed `managed`.
+    style = {"api_key": "byok", "oauth": "oauth", "custom_api": "custom-api"}.get(raw_style, raw_style)
     return {"provider": provider, "connection_id": cid, "gateway_base_url": gbu, "auth_style": style}
 
 
@@ -614,6 +626,23 @@ def _extract_llm_json(content) -> dict | None:
     return doc if isinstance(doc, dict) else None
 
 
+def model_candidates() -> list[str]:
+    """OpenRouter model ids to try in order: OPS_ELF_MODEL first, then free fallbacks.
+
+    OPS_ELF_MODEL_FALLBACKS overrides the fallback list (comma separated; set it to an
+    empty string to disable fallbacks).
+    """
+    primary = (os.environ.get("OPS_ELF_MODEL") or "").strip() or DEFAULT_MODEL
+    raw = os.environ.get("OPS_ELF_MODEL_FALLBACKS")
+    if raw is None:
+        raw = ",".join(DEFAULT_FALLBACK_MODELS)
+    out: list[str] = []
+    for name in [primary] + [p.strip() for p in raw.split(",")]:
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
 def llm_summarize(gateway_base: str, model: str, digest: dict, warnings: list[str], now: datetime) -> dict:
     url = openrouter_chat_url(gateway_base)
     payload = {
@@ -624,6 +653,9 @@ def llm_summarize(gateway_base: str, model: str, digest: dict, warnings: list[st
         ],
         "temperature": 0.7,
         "max_tokens": 600,
+        # Free models are often reasoning models: without this they spend the whole
+        # token budget thinking and return an empty `content`.
+        "reasoning": {"enabled": False},
     }
     _, data = http_json(url, method="POST", payload=payload, timeout=60)
     if not isinstance(data, dict):
@@ -864,6 +896,8 @@ def build_connector_view(info: dict, mode: str, model: str | None = None) -> dic
             style = conn.get("auth_style") or ("oauth" if provider == "github" else "managed")
             if provider == "github" and style == "custom-api":
                 note = "Custom API connector · read Actions runs + issues"
+            if provider == "openrouter" and style == "byok":
+                note = "BYOK api_key · " + note
             items.append({
                 "provider": provider,
                 "status": "connected",
@@ -1081,22 +1115,31 @@ def run_pipeline(mode: str = "live", scenario: str | None = None, save: bool = T
 
         repos = gh_collect(github_base, warnings, now)
         digest = build_digest(repos, now)
-        model = os.environ.get("OPS_ELF_MODEL", DEFAULT_MODEL)
+        model = (os.environ.get("OPS_ELF_MODEL") or "").strip() or DEFAULT_MODEL
         summary = None
         llm = {"provider": "openrouter", "model": model, "ok": False, "note": ""}
         if openrouter_base:
-            try:
-                summary = llm_summarize(openrouter_base, model, digest, warnings, now)
-                llm.update({
-                    "ok": True,
-                    "model": summary.get("model") or model,
-                    "note": "",
-                })
+            attempts: list[str] = []
+            for candidate in model_candidates():
+                try:
+                    summary = llm_summarize(openrouter_base, candidate, digest, warnings, now)
+                except GatewayError as exc:
+                    attempts.append(f"{candidate}: {str(exc)[:160]}")
+                    continue
+                used_model = summary.get("model") or candidate
+                llm.update({"ok": True, "model": used_model, "note": ""})
+                if candidate != model:
+                    # the primary model was unavailable (e.g. HTTP 429 on a free pool)
+                    llm["requested_model"] = candidate
+                    llm["note"] = f"primary {model} unavailable — answered by fallback {candidate}"
                 if "cost_usd" in summary:
                     llm["cost_usd"] = summary["cost_usd"]
-            except GatewayError as exc:
-                warnings.append(f"openrouter: {str(exc)[:220]}")
-                llm["note"] = str(exc)[:300]
+                break
+            if summary is None:
+                detail = attempts[-1] if attempts else "no model candidates"
+                warnings.append(f"openrouter: {detail[:220]}")
+                llm["note"] = detail[:300]
+                llm["attempts"] = attempts[:6]
         else:
             warnings.append("No OpenRouter connector is available to this Sprite — using the elf's offline rule-based summary.")
             llm["note"] = "no openrouter connector"
@@ -1262,11 +1305,34 @@ def _connector_terminal_html(snap: dict) -> str:
 
 
 def _warnings_block_html(snap: dict) -> str:
+    """Raw gateway errors are for /api/status operators, never for the public page.
+
+    Live mode renders nothing here (the `warnings` list stays in /api/status); the
+    demo build keeps the box so local previews can see their own fixture warnings.
+    """
+    if snap.get("mode") != "demo":
+        return ""
     warnings = snap.get("warnings") or []
     if not warnings:
         return ""
     items = "".join(f"<li>{_esc(w)}</li>" for w in warnings[:5])
     return f'<div class="warnbox"><strong>⚠ ELF NOTES</strong><ul>{items}</ul></div>'
+
+
+def _demo_controls_html(snap: dict) -> str:
+    """The BREAK CI / FIX CI buttons only exist in demo mode.
+
+    They call POST /api/demo/scenario, which is demo-only (400 in live mode), so the
+    live dashboard must not render them at all — CSS hiding is not enough.
+    """
+    if snap.get("mode") != "demo":
+        return ""
+    return (
+        '<span class="demo-controls">\n'
+        '        <button type="button" id="btn-red" onclick="setScenario(\'red\')">😈 BREAK CI (DEMO RED)</button>\n'
+        '        <button type="button" id="btn-green" onclick="setScenario(\'green\')">🎁 FIX CI (DEMO GREEN)</button>\n'
+        '      </span>'
+    )
 
 
 def build_page_parts(snap: dict) -> dict:
@@ -1313,12 +1379,30 @@ def build_page_parts(snap: dict) -> dict:
         "WISHLIST_LIST": _wishlist_rows(snap),
         "CONN_BADGES": _connector_badges_html(snap),
         "CONN_TERMINAL": _connector_terminal_html(snap),
+        "DEMO_CONTROLS": _demo_controls_html(snap),
         "WARNINGS_BLOCK": _warnings_block_html(snap),
         "META_LINE": _esc(" · ".join(meta_bits)),
         "MODE_BADGE": _esc("LIVE · RUNNING ON A FLY.IO SPRITE" if snap.get("mode") == "live" else "DEMO MODE · MOCK DATA"),
         "SHARE_TEXT": _esc(snap.get("share_text") or ""),
     }
     return parts
+
+
+def _public_snapshot(snap: dict) -> dict:
+    """Snapshot as embedded in the public page: no raw gateway error text.
+
+    /api/status keeps the full snapshot (including `warnings` and `llm.note`) for the
+    operator; the rendered dashboard only carries what it displays.
+    """
+    if (snap.get("mode") or "live") == "demo":
+        return snap
+    out = dict(snap)
+    out.pop("warnings", None)
+    llm = dict(snap.get("llm") or {})
+    for key in ("note", "attempts"):
+        llm.pop(key, None)
+    out["llm"] = llm
+    return out
 
 
 def render_page(snap: dict, template: str | None = None) -> str:
@@ -1338,7 +1422,7 @@ def render_page(snap: dict, template: str | None = None) -> str:
         count=1,
     )
     boot = (
-        json.dumps(snap, ensure_ascii=False)
+        json.dumps(_public_snapshot(snap), ensure_ascii=False)
         .replace("<", "\\u003c")
         .replace(">", "\\u003e")
         .replace("&", "\\u0026")
