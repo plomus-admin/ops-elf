@@ -28,8 +28,8 @@ import server  # noqa: E402
 
 GATEWAY_LIST = {
     "connections": [
-        {"id": "conn_gh_test123", "provider": "github", "gateway_base_url": "http://sprite.internal/v1/gateway/github/conn_gh_test123", "auth_style": "oauth"},
-        {"id": "conn_or_test456", "provider": "openrouter", "gateway_base_url": "http://sprite.internal/v1/gateway/openrouter/conn_or_test456", "auth_style": "managed"},
+        {"id": "conn_gh_test123", "provider": "github", "connection_type": "oauth", "gateway_base_url": "http://sprite.internal/v1/gateway/github/conn_gh_test123"},
+        {"id": "conn_or_test456", "provider": "openrouter", "connection_type": "api_key", "gateway_base_url": "http://sprite.internal/v1/gateway/openrouter/conn_or_test456"},
     ],
     "restricted": [{"id": "conn_box_restricted", "provider": "box"}],
     "available": [{"provider": "pinecone"}],
@@ -97,7 +97,24 @@ class ElfTests(unittest.TestCase):
         self.assertEqual(info["restricted"][0]["provider"], "box")
         view = server.build_connector_view(info, "live", "openrouter/test-model")
         self.assertEqual([i["status"] for i in view["items"]], ["connected", "connected"])
+        # the gateway's connection_type=api_key is a BYOK key, not a Sprites-managed one
+        self.assertEqual([i["auth_style"] for i in view["items"]], ["oauth", "byok"])
         self.assertTrue(any("connected" in line for line in view["terminal_lines"]))
+        self.assertTrue(any("BYOK" in line for line in view["terminal_lines"]))
+
+    def test_custom_api_connector_is_promoted_and_marked_custom_api(self):
+        gateway = {"connections": [{
+            "id": "conn_custom_gh", "provider": "custom_api", "connection_type": "oauth",
+            "provider_account_id": "github", "base_api_url": "https://api.github.com",
+            "gateway_base_url": "http://sprite.internal/v1/gateway/custom_api/conn_custom_gh",
+        }]}
+        with mock.patch.object(server, "http_json", return_value=(200, gateway)):
+            info = server.discover_connectors()
+        view = server.build_connector_view(info, "live", "openrouter/test-model")
+        gh = view["items"][0]
+        self.assertEqual(gh["provider"], "github")
+        self.assertEqual(gh["status"], "connected")
+        self.assertEqual(gh["auth_style"], "custom-api")
 
     def test_missing_connector_is_reported_not_faked(self):
         info = {"source": "gateway-list", "connections": [], "restricted": [{"provider": "github", "connection_id": "conn_x"}]}
@@ -140,6 +157,48 @@ class ElfTests(unittest.TestCase):
     def test_openrouter_chat_url_handles_v1_suffix(self):
         self.assertEqual(server.openrouter_chat_url("http://g/openrouter/conn_1"), "http://g/openrouter/conn_1/v1/chat/completions")
         self.assertEqual(server.openrouter_chat_url("http://g/openrouter/conn_1/v1"), "http://g/openrouter/conn_1/v1/chat/completions")
+
+    def test_llm_summarize_disables_reasoning_tokens(self):
+        seen = {}
+
+        def capture(url, method="GET", payload=None, timeout=25.0):
+            seen.update(payload or {})
+            return 200, LLM_BODY
+
+        with mock.patch.object(server, "http_json", side_effect=capture):
+            server.llm_summarize(
+                "http://sprite.internal/v1/gateway/openrouter/conn_or_test456",
+                "openrouter/test-model", {"repos": []}, [], server.now_utc(),
+            )
+        self.assertEqual(seen.get("reasoning"), {"enabled": False})
+        self.assertEqual(seen.get("model"), "openrouter/test-model")
+
+    def test_pipeline_falls_back_to_next_free_model_when_primary_is_429(self):
+        def http(url, method="GET", payload=None, timeout=25.0):
+            if url.endswith("/v1/gateway/list"):
+                return 200, GATEWAY_LIST
+            if "/actions/runs" in url:
+                return 200, RUNS_RED
+            if "/issues" in url:
+                return 200, ISSUES
+            if "chat/completions" in url:
+                if payload["model"] == "openrouter/test-model":
+                    raise server.GatewayError("HTTP 429 from gateway: upstream_provider_shared_pool")
+                self.assertEqual(payload["model"], "openrouter/backup-free")
+                return 200, {**LLM_BODY, "model": "openrouter/backup-free"}
+            raise server.GatewayError("unexpected " + url)
+
+        os.environ["OPS_ELF_MODEL_FALLBACKS"] = "openrouter/backup-free"
+        try:
+            with mock.patch.object(server, "http_json", side_effect=http):
+                snap = server.run_pipeline("live", None, save=True)
+        finally:
+            os.environ.pop("OPS_ELF_MODEL_FALLBACKS", None)
+        self.assertTrue(snap["llm"]["ok"])
+        self.assertEqual(snap["llm"]["requested_model"], "openrouter/backup-free")
+        self.assertEqual(snap["summary"]["source"], "openrouter · openrouter/backup-free")
+        self.assertEqual(snap["warnings"], [])
+        self.assertNotIn("elf-offline-fallback", snap["summary"]["source"])
 
     # ---- pipeline ------------------------------------------------------ #
     def test_live_pipeline_red_then_green(self):
@@ -227,7 +286,43 @@ class ElfTests(unittest.TestCase):
         page = server.render_page(snap)
         self.assertIn("sweater-grey mode-live", page)
         self.assertIn("NO SIGNAL", page)
-        self.assertIn("No GitHub connector", page)
+        # the operator detail stays in /api/status (snap["warnings"]), not on the public page
+        self.assertEqual(snap["warnings"], ["No GitHub connector"])
+        self.assertNotIn("No GitHub connector", page)
+
+    def test_live_page_hides_demo_buttons_and_raw_warnings(self):
+        def http(url, method="GET", payload=None, timeout=25.0):
+            if url.endswith("/v1/gateway/list"):
+                return 200, GATEWAY_LIST
+            if "/actions/runs" in url:
+                return 200, RUNS_RED
+            if "/issues" in url:
+                return 200, ISSUES
+            if "chat/completions" in url:
+                raise server.GatewayError("HTTP 402 from http://sprite.internal/v1/gateway/openrouter/conn_or_test456/v1/chat/completions: insufficient credits")
+            raise server.GatewayError("unexpected " + url)
+
+        os.environ["OPS_ELF_MODEL_FALLBACKS"] = ""
+        try:
+            with mock.patch.object(server, "http_json", side_effect=http):
+                snap = server.run_pipeline("live", None, save=False)
+        finally:
+            os.environ.pop("OPS_ELF_MODEL_FALLBACKS", None)
+        self.assertTrue(any("openrouter" in w for w in snap["warnings"]))  # kept for /api/status
+        page = server.render_page(snap)
+        self.assertNotIn("BREAK CI", page)
+        self.assertNotIn("FIX CI", page)
+        self.assertNotIn('id="btn-red"', page)
+        self.assertNotIn('id="btn-green"', page)
+        self.assertNotIn("ELF NOTES", page)
+        self.assertNotIn("insufficient credits", page)
+        self.assertNotIn('<div class="warnbox">', page)
+
+        demo = server.render_page(server.run_pipeline("demo", "red", save=False))
+        self.assertIn("BREAK CI", demo)
+        self.assertIn("FIX CI", demo)
+        self.assertIn('id="btn-red"', demo)
+        self.assertIn('id="btn-green"', demo)
 
     def test_html_is_escaped(self):
         repo = {"full_name": "acme/<script>", "owner": "acme", "name": "x", "failed_runs": [
