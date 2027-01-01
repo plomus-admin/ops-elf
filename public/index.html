@@ -483,10 +483,10 @@ openrouter  <span class="cmd-ok">connected </span> conn_or_demo05b2ce     LLM ·
 
     <div class="controls">
       <button type="button" id="btn-run" onclick="runNow()">🔄 RUN THE ELF NOW</button>
-      <span class="demo-controls">
+      <!--@DEMO_CONTROLS@--><span class="demo-controls">
         <button type="button" id="btn-red" onclick="setScenario('red')">😈 BREAK CI (DEMO RED)</button>
         <button type="button" id="btn-green" onclick="setScenario('green')">🎁 FIX CI (DEMO GREEN)</button>
-      </span>
+      </span><!--/@DEMO_CONTROLS@-->
       <button type="button" id="btn-copy" onclick="copyShare()" data-share="🧶🔴 Day 2 of Hack-mas: my Ugly Sweater Ops Elf woke up on a @flydotio Sprite and read 3 GitHub repos through Sprites connectors — 3 failed CI runs across 2 of 3 repos. Elf wisdom: “Santa checks his CI twice — your pipeline only gets one deploy. Fix the red one, then hang the lights.” #Hackmas">📋 COPY X POST</button>
       <span class="run-note" id="run-note"></span>
     </div>
