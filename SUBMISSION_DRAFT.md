@@ -4,7 +4,9 @@
 - 마감: 공식 폼 문구 **"due by 11:59 PM Pacific on January 1"** = **2027-01-02(토) 16:59 KST** (요강 본문 "before midnight PST, Friday Jan 1" = 17:00 KST) → **안전 목표 2027-01-01(금) 12:00 KST**
 - 제출 폼(Google Forms, 2026-12-27 실측 필드): `https://docs.google.com/forms/d/e/1FAIpQLSfyfa0GMCBakU0rt54H54aFKYaVroS7R0yL96fNtbItREuRxg/viewform`
 - ✅ **배포 완료 (2026-12-31 09:44 KST)**: Fly.io Sprite `ops-elf` (org `personal`, 공개 URL **https://ops-elf-cauoe.sprites.app/**) · `/api/status` → `"mode":"live"` · 커넥터 `github`(Custom API connector, PAT) + `openrouter`(API-key connector) 둘 다 `connected` · 07:00 KST automation `morning-elf` 등록·1회 실행 exit 0
-- 남은 자리표시자: `<post-url>` (SNS 게시 후). SNS 게시·Google Form 최종 제출은 **사용자 게이트** — 아직 하지 않았다.
+- ✅ **X 게시 완료 (2027-01-01 10:04 KST, @plomus_official)**: 메인 https://x.com/plomus_official/status/2138803564759986662 (라이브 대시보드 스크린샷 2장 · `@flydotio` 태그 · 라이브 URL) → 첫 답글 A(코드 링크) https://x.com/plomus_official/status/2138804538694103246 → 답글 B(`/api/status` 증거·모델·16 tests) https://x.com/plomus_official/status/2138805141050663012
+- ✅ **README `Post` URL 갱신 완료**: 커밋 `ccc4d6408e431c5bac461449d7d1a0123fdb53b9` (github.com/plomus-admin/ops-elf, GitHub 웹 업로더 커밋 — `git push`는 403)
+- ✅ **Google Form 최종 제출 완료 (2027-01-01 10:16 KST)** — 제출 화면 "Your response has been recorded." · 증거 스크린샷: `work/contests/g11-flyio-ops-elf-evidence/g11-submitted-confirmation-2027-01-01.png`
 - 참고(실측, 2027-01-01 09:58 KST): ① `openrouter` 커넥터(BYOK API 키 — `/api/status`의 `auth_style: "byok"`, `connection_type: api_key`)로 무료 모델 `nvidia/nemotron-3.5-super-vl:free`를 호출해 **실제 LLM 3줄 요약이 생성됨**(`summary.source: "openrouter · nvidia/nemotron-3.5-super-vl:free"`, `llm.ok: true`, `cost_usd: 0.0`, `reasoning: {"enabled": false}`). 크레딧 없는 키에서 유료 `openrouter/auto`는 HTTP 402였으므로 `:free` 모델로 전환하고, 429(공유 무료 풀 혼잡)에 대비해 무료 폴백(`nvidia/nemotron-3.5-lightning:free → particle-ai/particle-1:free → openrouter/free`)을 둠. ② GitHub PAT의 Issues 읽기 권한이 없는 비공개 레포 `ai-frendly-datahub/ai-frendly-datahub-workspace`는 `OPS_ELF_REPOS`에서 제외 → 감시 레포는 `plomus-admin/ops-elf`, `plomus-company/plomus-web`, `plomus-company/plomus-contracts`(모두 200 OK). 현재 `warnings: []`·실패 CI 0건(초록 스웨터 `NICE CI`)·열린 이슈 1건. ③ 라이브 화면에는 DEMO 버튼(BREAK CI / FIX CI)이 렌더되지 않고, 원시 WARNINGS 원문은 화면이 아니라 `/api/status`에만 남는다.
 - 상금: Grand $2,500 · 2위 $1,500 · **Ugliest Sweater Award $1,000** · 파트너상(Box $1,500, Pinecone AirPods Pro 3, WorkOS M5Stack StopWatch, Deepgram Startup Program) · 상위 100명 스티커
 
@@ -22,7 +24,7 @@
 | **Which Sprites connector (or connectors) did you use?** * | `github` — a Sprites Custom API connector (points at `https://api.github.com` with a read-only fine-grained PAT stored in the Fly.io organization; failed Actions runs + open issues) and `openrouter` — a Sprites API-key connector (my own OpenRouter key; 3-line LLM summary + elf wisdom, falling back to a rule-based summary if the LLM is unavailable). Both called through the Sprites gateway with a deny-by-default policy scoped to the name prefix `ops-elf`; no token ever enters the Sprite. |
 | **Link to your code (public github repo)** * | `https://github.com/plomus-admin/ops-elf` |
 | **Link to your demo (tell your agent to make the url public)** * | `https://ops-elf-cauoe.sprites.app/` (공개 전환 완료: `--url-auth public`) |
-| **Link to your post on X, Bluesky, LinkedIn, or Reddit (the one where you tagged @flydotio)** * | §3에서 게시한 뒤 그 URL `<post-url>` |
+| **Link to your post on X, Bluesky, LinkedIn, or Reddit (the one where you tagged @flydotio)** * | `https://x.com/plomus_official/status/2138803564759986662` |
 | **Is there anything else you'd like the judges to know?** | 아래 §2 최종안 (B) |
 
 ---
@@ -125,9 +127,9 @@ https://ops-elf-cauoe.sprites.app
 ## 6. 게시 전 최종 체크리스트
 
 - [x] 공개 GitHub 레포에 `state/`, `_tmp/`, `__pycache__/`가 포함되지 않았는가 (`.gitignore` 반영됨)
-- [x] README 상단 표의 코드·데모 링크를 실제 URL로 교체했는가 (게시 링크 `<post-url>`만 남음)
+- [x] README 상단 표의 코드·데모 링크를 실제 URL로 교체했는가 (`Post` 칸도 실제 X 게시 URL로 교체 완료 — 커밋 `ccc4d64`)
 - [x] 라이브 URL에서 `GET /api/status`가 `"mode": "live"` + connectors 2개 `connected`를 반환하는가
 - [x] 스프라이트에 시크릿(토큰)이 환경변수로 들어가 있지 않은가 (`env | grep -iE "token|key"` → none)
-- [ ] X/Bluesky 게시물에 `@flydotio` 태그 + 데모 링크(영상)가 들어갔는가
-- [ ] 제출 폼의 모든 필수 항목(*) 채움 (공식 규정: 복수 프로젝트 출품 가능 — 출품마다 별도 제출)
-- [ ] **2027-01-01(금) 12:00 KST 이전** 제출 (최종 마감 2027-01-02 16:59 KST)
+- [x] X 게시물에 `@flydotio` 태그 + 데모 링크가 들어갔는가 — 게시 완료(스크린샷 2장 첨부, 영상은 미첨부): https://x.com/plomus_official/status/2138803564759986662
+- [x] 제출 폼의 모든 필수 항목(*) 채움 (공식 규정: 복수 프로젝트 출품 가능 — 출품마다 별도 제출)
+- [x] **2027-01-01(금) 12:00 KST 이전** 제출 — 10:16 KST 제출 완료 (최종 마감 2027-01-02 16:59 KST)
